@@ -1,0 +1,387 @@
+{
+  "seed": {
+    "case": "joint-drain-expiry",
+    "sections": [
+      {
+        "section": "S",
+        "start": 0,
+        "end": 10,
+        "width": 10,
+        "M": 4000,
+        "W": 0,
+        "D": 0,
+        "s": 1,
+        "g": 1,
+        "b": "1/2"
+      },
+      {
+        "section": "N",
+        "start": 10,
+        "end": 20,
+        "width": 10,
+        "M": 0,
+        "W": 0,
+        "D": 0,
+        "s": 1,
+        "g": 1,
+        "b": 0
+      }
+    ],
+    "devices": [
+      "meter"
+    ],
+    "aircraft": {
+      "trainer": {
+        "q": 8000,
+        "p": {
+          "S": "3/4",
+          "N": "1/4"
+        }
+      },
+      "local": {
+        "q": 8000,
+        "p": {
+          "S": 1,
+          "N": 0
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "calibrate",
+      "event": {
+        "request": "01-calibrate",
+        "fact": "01-calibrate",
+        "action": "assure.calibrate",
+        "minute": 0,
+        "version": 0,
+        "payload": {
+          "device": "meter",
+          "z": "0.1",
+          "u": "0.9"
+        }
+      }
+    },
+    {
+      "name": "degenerate-calibration",
+      "event": {
+        "request": "02-calibrate",
+        "fact": "02-calibrate",
+        "action": "assure.calibrate",
+        "minute": 0,
+        "version": 1,
+        "payload": {
+          "device": "meter",
+          "z": "0.1",
+          "u": "0.1"
+        }
+      },
+      "expect": "CALIBRATION_SPAN"
+    },
+    {
+      "name": "wet",
+      "event": {
+        "request": "03-wet",
+        "fact": "03-wet",
+        "action": "drain.rain",
+        "minute": 0,
+        "version": 1,
+        "payload": {
+          "rain": "wet",
+          "start": 0,
+          "end": 1,
+          "I": 60
+        }
+      }
+    },
+    {
+      "name": "interrupted",
+      "event": {
+        "request": "04-interrupted",
+        "fact": "04-interrupted",
+        "action": "drain.minute",
+        "minute": 1,
+        "version": 2,
+        "payload": {}
+      },
+      "expect": "STORAGE_ERROR",
+      "fault": "after_first_water"
+    },
+    {
+      "name": "retry-interruption",
+      "event": {
+        "request": "04-interrupted",
+        "fact": "04-interrupted",
+        "action": "drain.minute",
+        "minute": 1,
+        "version": 2,
+        "payload": {}
+      }
+    },
+    {
+      "name": "wet-pass",
+      "event": {
+        "request": "06-wet-pass",
+        "fact": "06-wet-pass",
+        "action": "assure.measure",
+        "minute": 1,
+        "version": 3,
+        "payload": {
+          "device": "meter",
+          "section": "S",
+          "points": {
+            "A": {
+              "r": "0.65",
+              "v": 40,
+              "T": 20
+            },
+            "B": {
+              "r": "0.65",
+              "v": 40,
+              "T": 20
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "over-clear",
+      "event": {
+        "request": "07-over-clear",
+        "fact": "07-over-clear",
+        "action": "drain.clear",
+        "minute": 1,
+        "version": 4,
+        "payload": {
+          "section": "S",
+          "delta": "3/4",
+          "source": "sweep"
+        }
+      },
+      "expect": "CLEAR_AMOUNT"
+    },
+    {
+      "name": "clear",
+      "event": {
+        "request": "08-clear",
+        "fact": "08-clear",
+        "action": "drain.clear",
+        "minute": 1,
+        "version": 4,
+        "payload": {
+          "section": "S",
+          "delta": "1/2",
+          "source": "sweep"
+        }
+      }
+    },
+    {
+      "name": "dry",
+      "event": {
+        "request": "09-dry",
+        "fact": "09-dry",
+        "action": "drain.rain",
+        "minute": 1,
+        "version": 5,
+        "payload": {
+          "rain": "dry",
+          "start": 1,
+          "end": 11,
+          "I": 0
+        }
+      }
+    },
+    {
+      "name": "lost-receipt",
+      "event": {
+        "request": "10-lost-receipt",
+        "fact": "10-lost-receipt",
+        "action": "drain.minute",
+        "minute": 2,
+        "version": 6,
+        "payload": {}
+      },
+      "expect": "STORAGE_ERROR",
+      "fault": "after_commit"
+    },
+    {
+      "name": "retry-receipt",
+      "event": {
+        "request": "retry-10-lost-receipt",
+        "fact": "10-lost-receipt",
+        "action": "drain.minute",
+        "minute": 2,
+        "version": 7,
+        "payload": {}
+      }
+    },
+    {
+      "name": "dry-minute-3",
+      "event": {
+        "request": "12-dry-minute-3",
+        "fact": "12-dry-minute-3",
+        "action": "drain.minute",
+        "minute": 3,
+        "version": 7,
+        "payload": {}
+      }
+    },
+    {
+      "name": "dry-minute-4",
+      "event": {
+        "request": "13-dry-minute-4",
+        "fact": "13-dry-minute-4",
+        "action": "drain.minute",
+        "minute": 4,
+        "version": 8,
+        "payload": {}
+      }
+    },
+    {
+      "name": "dry-minute-5",
+      "event": {
+        "request": "14-dry-minute-5",
+        "fact": "14-dry-minute-5",
+        "action": "drain.minute",
+        "minute": 5,
+        "version": 9,
+        "payload": {}
+      }
+    },
+    {
+      "name": "dry-minute-6",
+      "event": {
+        "request": "15-dry-minute-6",
+        "fact": "15-dry-minute-6",
+        "action": "drain.minute",
+        "minute": 6,
+        "version": 10,
+        "payload": {}
+      }
+    },
+    {
+      "name": "dry-minute-7",
+      "event": {
+        "request": "16-dry-minute-7",
+        "fact": "16-dry-minute-7",
+        "action": "drain.minute",
+        "minute": 7,
+        "version": 11,
+        "payload": {}
+      }
+    },
+    {
+      "name": "dry-minute-8",
+      "event": {
+        "request": "17-dry-minute-8",
+        "fact": "17-dry-minute-8",
+        "action": "drain.minute",
+        "minute": 8,
+        "version": 12,
+        "payload": {}
+      }
+    },
+    {
+      "name": "dry-minute-9",
+      "event": {
+        "request": "18-dry-minute-9",
+        "fact": "18-dry-minute-9",
+        "action": "drain.minute",
+        "minute": 9,
+        "version": 13,
+        "payload": {}
+      }
+    },
+    {
+      "name": "dry-minute-10",
+      "event": {
+        "request": "19-dry-minute-10",
+        "fact": "19-dry-minute-10",
+        "action": "drain.minute",
+        "minute": 10,
+        "version": 14,
+        "payload": {}
+      }
+    },
+    {
+      "name": "expired",
+      "event": {
+        "request": "20-expired",
+        "fact": "20-expired",
+        "action": "assure.measure",
+        "minute": 10,
+        "version": 15,
+        "payload": {
+          "device": "meter",
+          "section": "S",
+          "points": {
+            "A": {
+              "r": "0.7",
+              "v": 40,
+              "T": 20
+            },
+            "B": {
+              "r": "0.7",
+              "v": 40,
+              "T": 20
+            }
+          }
+        }
+      },
+      "expect": "CALIBRATION_EXPIRED"
+    },
+    {
+      "name": "renew-calibration",
+      "event": {
+        "request": "21-calibrate",
+        "fact": "21-calibrate",
+        "action": "assure.calibrate",
+        "minute": 10,
+        "version": 15,
+        "payload": {
+          "device": "meter",
+          "z": "0.1",
+          "u": "0.9"
+        }
+      }
+    },
+    {
+      "name": "recalibrated",
+      "event": {
+        "request": "22-recalibrated",
+        "fact": "22-recalibrated",
+        "action": "assure.measure",
+        "minute": 10,
+        "version": 16,
+        "payload": {
+          "device": "meter",
+          "section": "S",
+          "points": {
+            "A": {
+              "r": "0.7",
+              "v": 40,
+              "T": 20
+            },
+            "B": {
+              "r": "0.7",
+              "v": 40,
+              "T": 20
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "reopened",
+      "event": {
+        "request": "23-reopened",
+        "fact": "23-reopened",
+        "action": "assure.handover",
+        "minute": 10,
+        "version": 17,
+        "payload": {}
+      }
+    }
+  ]
+}

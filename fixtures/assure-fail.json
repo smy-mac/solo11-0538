@@ -1,0 +1,260 @@
+{
+  "seed": {
+    "case": "assure-fail",
+    "sections": [
+      {
+        "section": "S",
+        "start": 0,
+        "end": 10,
+        "width": 10,
+        "M": 8000,
+        "W": 0,
+        "D": 0,
+        "s": 1,
+        "g": 1,
+        "b": 0
+      },
+      {
+        "section": "N",
+        "start": 10,
+        "end": 20,
+        "width": 10,
+        "M": 0,
+        "W": 0,
+        "D": 0,
+        "s": 1,
+        "g": 1,
+        "b": 0
+      }
+    ],
+    "devices": [
+      "meter"
+    ],
+    "aircraft": {
+      "trainer": {
+        "q": 8000,
+        "p": {
+          "S": "3/4",
+          "N": "1/4"
+        }
+      },
+      "local": {
+        "q": 8000,
+        "p": {
+          "S": 1,
+          "N": 0
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "calibrate",
+      "event": {
+        "request": "01-calibrate",
+        "fact": "01-calibrate",
+        "action": "assure.calibrate",
+        "minute": 0,
+        "version": 0,
+        "payload": {
+          "device": "meter",
+          "z": 0,
+          "u": "0.8"
+        }
+      }
+    },
+    {
+      "name": "failed-s",
+      "event": {
+        "request": "02-failed-s",
+        "fact": "02-failed-s",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 1,
+        "payload": {
+          "device": "meter",
+          "section": "S",
+          "points": {
+            "A": {
+              "r": "0.4",
+              "v": 40,
+              "T": 20
+            },
+            "B": {
+              "r": "0.4",
+              "v": 40,
+              "T": 20
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "open-n",
+      "event": {
+        "request": "03-open-n",
+        "fact": "03-open-n",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 2,
+        "payload": {
+          "device": "meter",
+          "section": "N",
+          "points": {
+            "A": {
+              "r": "0.8",
+              "v": 40,
+              "T": 20
+            },
+            "B": {
+              "r": "0.8",
+              "v": 40,
+              "T": 20
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "close",
+      "event": {
+        "request": "04-close",
+        "fact": "04-close",
+        "action": "assure.close",
+        "minute": 0,
+        "version": 3,
+        "payload": {
+          "section": "S",
+          "work": "w"
+        }
+      }
+    },
+    {
+      "name": "work-active",
+      "event": {
+        "request": "05-work-active",
+        "fact": "05-work-active",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 4,
+        "payload": {
+          "device": "meter",
+          "section": "S",
+          "points": {
+            "A": {
+              "r": "0.4",
+              "v": 40,
+              "T": 20
+            },
+            "B": {
+              "r": "0.4",
+              "v": 40,
+              "T": 20
+            }
+          }
+        }
+      },
+      "expect": "WORK_ACTIVE"
+    },
+    {
+      "name": "early-finish",
+      "event": {
+        "request": "06-early-finish",
+        "fact": "06-early-finish",
+        "action": "assure.finish",
+        "minute": 0,
+        "version": 4,
+        "payload": {
+          "work": "w"
+        }
+      },
+      "expect": "NO_COMPLETED_STRIP"
+    },
+    {
+      "name": "hard",
+      "event": {
+        "request": "07-hard",
+        "fact": "07-hard",
+        "action": "assure.strip",
+        "minute": 0,
+        "version": 4,
+        "payload": {
+          "work": "w",
+          "a": 50,
+          "method": "hard"
+        }
+      },
+      "expect": "DAMAGE_LIMIT"
+    },
+    {
+      "name": "gentle",
+      "event": {
+        "request": "08-gentle",
+        "fact": "08-gentle",
+        "action": "assure.strip",
+        "minute": 0,
+        "version": 4,
+        "payload": {
+          "work": "w",
+          "a": 50,
+          "method": "gentle"
+        }
+      }
+    },
+    {
+      "name": "finish",
+      "event": {
+        "request": "09-finish",
+        "fact": "09-finish",
+        "action": "assure.finish",
+        "minute": 0,
+        "version": 5,
+        "payload": {
+          "work": "w"
+        }
+      }
+    },
+    {
+      "name": "hard-after-finish",
+      "event": {
+        "request": "10-hard",
+        "fact": "10-hard",
+        "action": "assure.strip",
+        "minute": 0,
+        "version": 6,
+        "payload": {
+          "work": "w",
+          "a": 50,
+          "method": "hard"
+        }
+      },
+      "expect": "WORK_NOT_ACTIVE"
+    },
+    {
+      "name": "retest",
+      "event": {
+        "request": "11-retest",
+        "fact": "11-retest",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 6,
+        "payload": {
+          "device": "meter",
+          "section": "S",
+          "points": {
+            "A": {
+              "r": "0.575",
+              "v": 40,
+              "T": 20
+            },
+            "B": {
+              "r": "0.575",
+              "v": 40,
+              "T": 20
+            }
+          }
+        }
+      }
+    }
+  ]
+}
