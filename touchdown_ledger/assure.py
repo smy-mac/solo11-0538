@@ -1,6 +1,7 @@
 """Calibration, measurements, local work and immutable handovers."""
 from fractions import Fraction as F
 
+from . import drain
 from .deposit import density
 from .inputs import require
 
@@ -129,7 +130,9 @@ def status(store, s, minute):
                     measurement_surface_gen=None, measurement_water_gen=None,
                     measurement_calibration_gen=None, measurement_calibration=None,
                     measurement_surface_fact=None, measurement_water_fact=None,
-                    current_calibration=None, current_calibration_gen=None)
+                    current_calibration=None, current_calibration_gen=None,
+                    water_audit=None, audit_policy=None, audit_state=None,
+                    audit_continuity=None, audit_gauges=None, audit_missing_minutes=None)
     reasons = []
     if measurement:
         device = store.get('devices', measurement['device'])
@@ -152,6 +155,27 @@ def status(store, s, minute):
             reasons.append('CALIBRATION_EXPIRED')
     else:
         reasons.append('NO_MEASUREMENT')
+    # A gauge audit supersedes ordinary water-generation matching for the sections it covers.
+    open_audit = drain.open_audit(store)
+    settled_audit = None if open_audit else next(
+        (row for row in store.all('audits')
+         if s['section'] in row['sections'] and row['state'] == 'SETTLED'), None)
+    if open_audit and s['section'] in open_audit['sections']:
+        reasons.append('WATER_AUDIT_PENDING')
+        evidence.update(water_audit=open_audit['audit'], audit_policy=open_audit['policy'],
+                        audit_state='OPEN')
+    elif settled_audit is not None:
+        # The named adjustment advances water_gen on purpose; continuity decides freshness.
+        reasons = [code for code in reasons if code != 'WATER_CHANGED']
+        evidence.update(water_audit=settled_audit['audit'],
+                        audit_policy=settled_audit['policy'], audit_state='SETTLED')
+        if measurement:
+            continuous, audit_reasons, audit_evidence = drain.water_continuity(
+                store, s['section'], measurement, minute)
+            evidence.update(audit_continuity=continuous,
+                            audit_gauges=audit_evidence.get('gauges'),
+                            audit_missing_minutes=audit_evidence.get('missing_minutes'))
+            reasons.extend(code for code in audit_reasons if code not in reasons)
     if s['work']:
         state, reasons = 'WORK_CLOSED', ['WORK_ACTIVE']
     elif reasons:

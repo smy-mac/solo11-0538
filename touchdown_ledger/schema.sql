@@ -91,3 +91,20 @@ CREATE TABLE snapshots (
     case_id TEXT NOT NULL REFERENCES cases(id), minute INTEGER NOT NULL, seq INTEGER NOT NULL,
     data TEXT NOT NULL, PRIMARY KEY(case_id,minute,seq)
 );
+CREATE TABLE audits (
+    case_id TEXT NOT NULL REFERENCES cases(id), id TEXT NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY(case_id,id)
+);
+CREATE TABLE audit_paths (
+    case_id TEXT NOT NULL, id TEXT NOT NULL, audit TEXT NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY(case_id,id), FOREIGN KEY(case_id,audit) REFERENCES audits(case_id,id)
+);
+CREATE TABLE gauges (
+    case_id TEXT NOT NULL, id TEXT NOT NULL, section TEXT NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY(case_id,id), FOREIGN KEY(case_id,section) REFERENCES sections(case_id,id)
+);
+CREATE TABLE audit_adjustments (
+    case_id TEXT NOT NULL, id TEXT NOT NULL, section TEXT NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY(case_id,id,section), FOREIGN KEY(case_id,id) REFERENCES audits(case_id,id),
+    FOREIGN KEY(case_id,section) REFERENCES sections(case_id,id)
+);

@@ -103,6 +103,10 @@ SCHEMAS = {
     'minute': {},
     'inspect': {'section': identity, 'b': (number, 0, 1), 'source': identity},
     'clear': {'section': identity, 'delta': (number, 0, None), 'source': identity},
+    'audit_open': {'audit': identity, 'policy': identity},
+    'gauge': {'gauge': identity, 'section': identity, 'minute': (integer, 0, None),
+              'W': (number, 0, 5)},
+    'settle': {'audit': identity},
     'calibrate': {'device': identity, 'z': (number, 0, 1), 'u': (number, 0, 1)},
     'measure': {'section': identity, 'device': identity},
     'close': {'section': identity, 'work': identity},
@@ -128,7 +132,8 @@ def parse_fields(raw, schema, bounds):
 
 def payload(action, raw, *, bounds=True):
     schema = SCHEMAS[action]
-    names = list(schema) + (['points'] if action == 'measure' else [])
+    names = list(schema) + (['points'] if action == 'measure' else []) \
+        + (['sections', 'sets'] if action == 'audit_open' else [])
     fields(raw, *names)
     result = parse_fields(raw, schema, bounds)
     if action == 'measure':
@@ -139,4 +144,17 @@ def payload(action, raw, *, bounds=True):
         for name, point in points.items():
             fields(point, *POINT)
             result['points'][name] = parse_fields(point, POINT, bounds)
+    if action == 'audit_open':
+        sections = raw['sections']
+        require(isinstance(sections, list) and bool(sections), 'INVALID_INPUT')
+        result['sections'] = [identity(name) for name in sections]
+        sets = raw['sets']
+        require(isinstance(sets, list) and bool(sets), 'INVALID_INPUT')
+        normalized = []
+        for row in sets:
+            require(isinstance(row, dict), 'INVALID_INPUT')
+            normalized.append({identity(key): number(val, 0 if bounds else None,
+                                                   1 if bounds else None)
+                               for key, val in row.items()})
+        result['sets'] = normalized
     return result
