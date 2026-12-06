@@ -42,6 +42,18 @@ def identity(value):
     return value
 
 
+def minute_list(value):
+    """A non-empty list of distinct nonnegative integer minute coordinates."""
+    require(isinstance(value, list) and bool(value), 'CLEARANCE_BAD_MINUTES')
+    result, seen = [], set()
+    for item in value:
+        minute = integer(item, 0)
+        require(minute not in seen, 'CLEARANCE_BAD_MINUTES', minutes=value)
+        seen.add(minute)
+        result.append(minute)
+    return result
+
+
 def number(value, low=0, high=None):
     require(type(value) is int or (isinstance(value, str) and bool(re.fullmatch(
         r'[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+|[0-9]+/[0-9]+)', value))))
@@ -109,6 +121,8 @@ SCHEMAS = {
     'strip': {'work': identity, 'a': (number, 0, None), 'method': identity},
     'finish': {'work': identity},
     'handover': {},
+    'book': {'reservation': identity, 'length': (integer, 1, None), 'minutes': minute_list},
+    'issue': {'reservation': identity},
 }
 
 

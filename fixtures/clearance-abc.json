@@ -1,0 +1,151 @@
+{
+  "seed": {
+    "case": "clearance-abc",
+    "sections": [
+      {"section": "A", "start": 0, "end": 100, "width": 1, "M": 0, "W": 0, "D": 0, "s": 1, "g": 1, "b": 0},
+      {"section": "B", "start": 100, "end": 200, "width": 1, "M": 0, "W": 0, "D": 0, "s": 1, "g": 1, "b": 0},
+      {"section": "C", "start": 200, "end": 300, "width": 1, "M": 0, "W": 0, "D": 0, "s": 1, "g": 1, "b": 0}
+    ],
+    "devices": ["meter"],
+    "aircraft": {
+      "b-only": {"q": 2000, "p": {"A": 0, "B": 1, "C": 0}}
+    }
+  },
+  "steps": [
+    {
+      "name": "abc-calibrate",
+      "event": {
+        "request": "abc-cal-req",
+        "fact": "abc-cal",
+        "action": "assure.calibrate",
+        "minute": 0,
+        "version": 0,
+        "payload": {"device": "meter", "z": 0, "u": 1}
+      }
+    },
+    {
+      "name": "abc-measure-a",
+      "event": {
+        "request": "abc-mA-req",
+        "fact": "abc-mA",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 1,
+        "payload": {
+          "device": "meter", "section": "A",
+          "points": {"A": {"r": 1, "v": 40, "T": 20}, "B": {"r": 1, "v": 40, "T": 20}}
+        }
+      }
+    },
+    {
+      "name": "abc-measure-b-first",
+      "event": {
+        "request": "abc-mB1-req",
+        "fact": "abc-mB1",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 2,
+        "payload": {
+          "device": "meter", "section": "B",
+          "points": {"A": {"r": 1, "v": 40, "T": 20}, "B": {"r": 1, "v": 40, "T": 20}}
+        }
+      }
+    },
+    {
+      "name": "abc-measure-c",
+      "event": {
+        "request": "abc-mC-req",
+        "fact": "abc-mC",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 3,
+        "payload": {
+          "device": "meter", "section": "C",
+          "points": {"A": {"r": 1, "v": 40, "T": 20}, "B": {"r": 1, "v": 40, "T": 20}}
+        }
+      }
+    },
+    {
+      "name": "abc-book-250",
+      "event": {
+        "request": "abc-book-req",
+        "fact": "abc-book",
+        "action": "clearance.book",
+        "minute": 0,
+        "version": 4,
+        "payload": {"reservation": "abc-250", "length": 250, "minutes": [0]}
+      }
+    },
+    {
+      "name": "abc-deposit-b-2000",
+      "event": {
+        "request": "abc-dep-req",
+        "fact": "abc-dep-b",
+        "action": "deposit.landing",
+        "minute": 0,
+        "version": 5,
+        "payload": {"aircraft": "b-only", "shift": "abc-shift-b", "n": 1}
+      }
+    },
+    {
+      "name": "abc-issue-blocked-cross-b",
+      "expect": "CLEARANCE_NO_INTERVAL",
+      "event": {
+        "request": "abc-issue-blocked-req",
+        "fact": "abc-issue-blocked",
+        "action": "clearance.issue",
+        "minute": 0,
+        "version": 6,
+        "payload": {"reservation": "abc-250"}
+      }
+    },
+    {
+      "name": "abc-retest-b-7-8",
+      "event": {
+        "request": "abc-mB2-req",
+        "fact": "abc-mB2",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 6,
+        "payload": {
+          "device": "meter", "section": "B",
+          "points": {"A": {"r": "7/8", "v": 40, "T": 20}, "B": {"r": "7/8", "v": 40, "T": 20}}
+        }
+      }
+    },
+    {
+      "name": "abc-issue-ok",
+      "event": {
+        "request": "abc-issue-ok-req",
+        "fact": "abc-issue-ok",
+        "action": "clearance.issue",
+        "minute": 0,
+        "version": 7,
+        "payload": {"reservation": "abc-250"}
+      }
+    },
+    {
+      "name": "abc-resend-issue",
+      "event": {
+        "request": "abc-issue-ok-req",
+        "fact": "abc-issue-ok",
+        "action": "clearance.issue",
+        "minute": 0,
+        "version": 7,
+        "payload": {"reservation": "abc-250"}
+      }
+    },
+    {
+      "name": "abc-issue-other-fact",
+      "expect": "RESERVATION_ISSUED",
+      "event": {
+        "request": "abc-issue-again-req",
+        "fact": "abc-issue-again",
+        "action": "clearance.issue",
+        "minute": 0,
+        "version": 8,
+        "payload": {"reservation": "abc-250"}
+      }
+    }
+  ]
+}

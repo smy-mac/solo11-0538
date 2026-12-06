@@ -17,7 +17,7 @@ python3 -B -m touchdown_ledger --db "$work/ledger.db" audit --case joint-landing
 python3 -B -m unittest discover -s tests -v
 ```
 
-`demo --case NAME` 自动建库并逐步重新打开连接。可选 `deposit-ok`、`deposit-fail`、`drain-ok`、`drain-fail`、`assure-ok`、`assure-fail`、`joint-landing-rain`、`joint-work-retest`、`joint-drain-expiry`。演示输出包含每步结果与预期拒绝、期初、最新快照和只读自审计。用同库重跑会重放已有事实，已恢复的模拟失败步骤会显示原业务回执。
+`demo --case NAME` 自动建库并逐步重新打开连接。可选 `deposit-ok`、`deposit-fail`、`drain-ok`、`drain-fail`、`assure-ok`、`assure-fail`、`joint-landing-rain`、`joint-work-retest`、`joint-drain-expiry`、`clearance-abc`。演示输出包含每步结果与预期拒绝、期初、最新快照和只读自审计。用同库重跑会重放已有事实，已恢复的模拟失败步骤会显示原业务回执。
 
 ## 案与写请求
 
@@ -50,10 +50,12 @@ python3 -B -m touchdown_ledger --db "$work/ledger.db" deposit show --case deposi
 | `assure strip` | `work,a,method` | 记录单道覆盖面积、去胶和损伤，工艺为 `gentle` 或 `hard` |
 | `assure finish` | `work` | 至少一道成功实作后结束为 `COMPLETE`，等待重测 |
 | `assure handover` | `{}` | 冻结整跑道裁定与证据关联 |
+| `clearance book` | `reservation,length,minutes` | 受理一张预约；对全部未过期、未兑现预约连同仍有间隔影响的已签放行求共同排法，成功回执带 `plan`，但 `locked_minute` 为 `null`、`dispatch` 为 `WINDOW_PENDING`（回执不是放行单） |
+| `clearance issue` | `reservation` | 只办当前分钟：核对候选分钟、与已签放行的两分钟间隔、当前 `OPEN` 区段中满足长度的最早连续区间及逐段测量凭证，并确认签发后剩余预约仍有共同排法；成功返回放行单（`kind=CLEARANCE`） |
 
 写回执提供 `case,minute,seq,version,affected,states,reasons`，成功回执另有 `fact,action,details`。同请求 ID 只重放相同规范化请求。同事实 ID 可用新请求 ID 重放，比较动作、分钟和载荷，忽略期望版本。班次 ID 另行唯一。拒绝回执可用旧请求 ID 查询，修正后用新请求 ID 重试。成功事实才推进案版本和分钟内序号。封账是新一分钟的序号 1。
 
-`show --case ID` 返回快照与精确模型量，`--at MINUTE,SEQ` 查指定已接受坐标，`--request ID` 附带传输回执。三个域的 `show` 支持同样的参数，查看当前时另附本域业务凭证。`audit --case ID` 使用期初和接受事件在内存库重算，比较物化账、历史快照、交班与成功回执。差异给出表、区段、凭证、字段和两侧的值。
+`show --case ID` 返回快照与精确模型量，`--at MINUTE,SEQ` 查指定已接受坐标，`--request ID` 附带传输回执。四个域的 `show` 支持同样的参数，查看当前时另附本域业务凭证；`clearance show` 的 `ledger` 含 `reservations`（`BOOKED/EXPIRED/ISSUED`）与 `clearances`，顶层 `clearance` 另给当前时钟下的整组 `plan` 与 `feasible`。`audit --case ID` 使用期初和接受事件在内存库重算，比较物化账、历史快照、交班与成功回执。差异给出表、区段、凭证、字段和两侧的值。
 
 ## 数值与资格
 
@@ -72,9 +74,23 @@ python3 -B -m touchdown_ledger --db "$work/ledger.db" deposit show --case deposi
 | 积胶与雨水 | `UNKNOWN_AIRCRAFT`, `SHIFT_CONFLICT`, `SHIFT_EXISTS`, `RAIN_INTERVAL`, `RAIN_ID_EXISTS`, `RAIN_OVERLAP`, `RAIN_GAP`, `UNKNOWN_SECTION`, `CLEAR_AMOUNT` |
 | 标定与施工 | `UNKNOWN_DEVICE`, `CALIBRATION_SPAN`, `NO_CALIBRATION`, `CALIBRATION_EXPIRED`, `MEASUREMENT_COVERAGE`, `WORK_ACTIVE`, `WORK_ID_EXISTS`, `UNKNOWN_WORK`, `WORK_NOT_ACTIVE`, `UNKNOWN_METHOD`, `COVERAGE_LIMIT`, `DAMAGE_LIMIT`, `NO_REMOVAL`, `NO_COMPLETED_STRIP` |
 | 快照与测量 | `NO_MEASUREMENT`, `SURFACE_CHANGED`, `WATER_CHANGED`, `CALIBRATION_REPLACED`, `CALIBRATION_EXPIRED`, `MEASUREMENT_FAILED`, `MODEL_LOW`, `READING_LOW`, `MODEL_DISAGREEMENT` |
+| 预约与签发 | `RESERVATION_EXISTS`, `RESERVATION_ISSUED`, `RESERVATION_EXPIRED`, `CLEARANCE_UNKNOWN_RESERVATION`, `CLEARANCE_BAD_MINUTES`, `CLEARANCE_MINUTES`, `CLEARANCE_MINUTE_NOT_ALLOWED`, `CLEARANCE_SCHEDULE_CONFLICT`, `CLEARANCE_SPACING_CONFLICT`, `CLEARANCE_NO_INTERVAL`, `CLEARANCE_REMAINING_INFEASIBLE` |
 | 存储与核验 | `STORAGE_ERROR`, `AUDIT_DIFFERENCE`, `DEMO_MISMATCH` |
 
 业务命令输出 JSON。退出码 0 表示接受或查询成功，2 表示输入、冲突或业务拒绝，3 表示存储或核验异常。完成但不合格的测量仍返回 0，由 `passed` 和理由反映所判结果。除 `--help` 的标准命令帮助外，结果均写到标准输出。
+
+## 预约排期与放行签发（clearance）
+
+`touchdown_ledger/clearance.py` 实现进场席从接预约到签发放行单的办理流程，动作经同一 `submit` 协议暴露为 `clearance book` 与 `clearance issue`，表为 `reservations`、`clearances`，并自动纳入 `audit` 重算比对。
+
+- **预约单**：`payload` 为 `{"reservation": 单号, "length": 最少连续跑道米数（正整数）, "minutes": [允许着陆的整数分钟...]}`，分钟非空、互不重复、非负，且至少一个不早于接单时钟。单号是业务身份（载荷字段），事件的 `request/fact` 仍是传输与事件身份。
+- **两分钟间隔**：同一跑道相邻两张实际签出的放行单至少相隔 2 分钟（边界 `|t1-t2| >= 2` 允许）。排期把所有已签放行的分钟作为固定约束，对全部 `BOOKED` 且未过期的预约做确定性的回溯共同排法（MRV + 升序候选），返回 `{预约号: 分钟}`；无解则接单被拒（`CLEARANCE_SCHEDULE_CONFLICT`），新预约不落表。三张候选均为 `[0,2]` 的单依次报入时，前两张可分占 0、2，第三张无可行位而退回。
+- **默认采用“保留共同排法、签发时锁分钟”**：接单回执只承诺申报范围内存在机会，`locked_minute=null`、`dispatch=WINDOW_PENDING`，进场席据此知道须等窗口签发；回执不能当放行单。空账先报 R=`[0,2]` 再报 Q=`[0]` 时，整组排法为 Q→0、R→2；R 在第 0 分钟先来窗口办理会因“签发后剩余预约无共同排法”被拒（`CLEARANCE_REMAINING_INFEASIBLE`），Q 先签第 0 分钟后，R 可在时钟封账推进到第 2 分钟签发。
+- **过期**：`drain minute` 封账把时钟推进到新一分钟时，最后一个允许分钟早于新时钟的 `BOOKED` 预约在同一事件内转为 `EXPIRED`（结果 `details.reservations_expired` 列出单号），随即退出排期，不再占用后续班次；对已过期单签发返回 `RESERVATION_EXPIRED`。
+- **签发只办当前分钟**：`clearance issue` 的事件分钟由服务层锁定为案当前分钟，且该分钟必须在预约申报列表内。签发前依次校验：该分钟与所有已签放行满足两分钟间隔（`CLEARANCE_SPACING_CONFLICT`）；用 `assure.status` 取当前 `OPEN` 区段，按几何连续段找最早且长度足够的运行，取其起点起恰好 `length` 米的半开区间 `[start,end)`（`CLEARANCE_NO_INTERVAL` 时回执给出各开放运行与 `available`）；区间与逐段测量凭证写入放行单 `details.interval` 与 `details.credentials`（含测量事实 ID、标定代次、路表/水代次、`X/P` 等，B 段重测后凭证引用新测量）；再把本单拟签分钟并入固定约束，确认其余预约仍有共同排法。全部检查通过后才插入 `clearances` 并把预约置为 `ISSUED`（记录 `clearance` 事实、`issued_minute`、`interval`）；任何拒绝都发生在写入前并由保存点回滚，不消耗预约。
+- **证据随现场变化**：普通 `deposit landing` 只要给某段增加实际胶量就推进该段路表证据代次，旧测量随即判 `SURFACE_CHANGED`（`NEEDS_TEST`）。A/B/C 各 100 m、宽 1 m、初态无胶无水无损伤，第 0 分钟以 `z=0,u=1` 标定、各段两测点原始读数均为 1（速度 40、温度 20）时三段 `X=P=4/5` 全开放；接 250 m 单后仅给 B 补 2000 g（机型 `q=2000,p_B=1,n=1`），开放段只剩孤立的 A、C，签发拒绝跨过 B；同一分钟把 B 两点改用 `7/8` 重测得 `X=P=7/10` 后，新请求可签出 `[0,250)`、横跨 A/B/C 的区间，B 凭证引用新测量。
+- **幂等与一次性**：同一请求重送拿回原签单；同一事实换请求重放走事件重放；用另一事实对已 `ISSUED` 预约再签返回 `RESERVATION_ISSUED`，每张预约只兑现一次。
+- **记录与核验**：`tests/test_clearance.py` 用本地 SQLite + unittest 留下上述全部办理记录，含关库重开后的签单/预约状态核对、`audit` 从接受事件重放比对，以及子进程 CLI 全流程；`fixtures/clearance-abc.json` 是可 `demo --case clearance-abc` 复跑的同一故事。
 
 ## 首版边界
 

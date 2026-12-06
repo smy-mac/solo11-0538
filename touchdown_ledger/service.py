@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from json import loads
 
-from . import assure, deposit, drain
+from . import assure, clearance, deposit, drain
 from .inputs import (Rejected, canonical_seed, dump, fields, identity, integer, payload,
                      require)
 from .store import Records, guarded_case, transact
@@ -13,12 +13,14 @@ ACTIONS = {
     'drain': {'rain': drain.rain, 'minute': drain.minute, 'inspect': drain.inspect, 'clear': drain.clear},
     'assure': {'calibrate': assure.calibrate, 'measure': assure.measure, 'close': assure.close,
                'strip': assure.strip, 'finish': assure.finish, 'handover': assure.handover},
+    'clearance': {'book': clearance.book, 'issue': clearance.issue},
 }
 HANDLERS = {f'{domain}.{name}': func for domain, actions in ACTIONS.items() for name, func in actions.items()}
 TABLES = {
     'deposit': ('aircraft', 'landings', 'deposits'),
     'drain': ('rain', 'grooves', 'minutes', 'water'),
     'assure': ('devices', 'calibrations', 'orders', 'strips', 'measurements', 'handovers'),
+    'clearance': ('reservations', 'clearances'),
 }
 
 
@@ -143,6 +145,11 @@ def apply(db, row, req, fault):
     ctx = EventContext(Records(db, case), row, fact, minute, seq, version, fault)
     validated = payload(action.split('.')[1], loads(dump(req['payload'])))
     details = HANDLERS[action](ctx, validated)
+    if action == 'drain.minute':
+        # Closing a book advances the clock; reservations past their last
+        # allowed minute expire inside the same accepted event so replay and
+        # audit reproduce the state transition.
+        details['reservations_expired'] = clearance.expire_due(ctx)['expired']
     snap = assure.snapshot(ctx.store, minute, seq, version)
     states = {s['section']: {k: s[k] for k in ('state', 'reasons', 'evidence')}
               for s in snap['sections'] if s['section'] in ctx.affected}
@@ -184,4 +191,6 @@ def show(db, case, at=None, domain=None, request=None):
                     result['ledger'][table] = {row['id']: loads(row['data']) for row in rows}
                 else:
                     result['ledger'][table] = store.all(table)
+            if domain == 'clearance':
+                result['clearance'] = clearance.overview(store, result['minute'])
         return result

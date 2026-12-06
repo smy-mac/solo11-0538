@@ -87,6 +87,17 @@ CREATE TABLE handovers (
     case_id TEXT NOT NULL REFERENCES cases(id), id TEXT NOT NULL, data TEXT NOT NULL,
     PRIMARY KEY(case_id,id)
 );
+CREATE TABLE reservations (
+    case_id TEXT NOT NULL REFERENCES cases(id), id TEXT NOT NULL,
+    state TEXT NOT NULL CHECK(state IN ('BOOKED','EXPIRED','ISSUED')), data TEXT NOT NULL,
+    PRIMARY KEY(case_id,id)
+);
+CREATE TABLE clearances (
+    case_id TEXT NOT NULL REFERENCES cases(id), id TEXT NOT NULL,
+    reservation TEXT NOT NULL, minute INTEGER NOT NULL, data TEXT NOT NULL,
+    PRIMARY KEY(case_id,id),
+    FOREIGN KEY(case_id,reservation) REFERENCES reservations(case_id,id)
+);
 CREATE TABLE snapshots (
     case_id TEXT NOT NULL REFERENCES cases(id), minute INTEGER NOT NULL, seq INTEGER NOT NULL,
     data TEXT NOT NULL, PRIMARY KEY(case_id,minute,seq)
