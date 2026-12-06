@@ -1,6 +1,7 @@
 """Calibration, measurements, local work and immutable handovers."""
 from fractions import Fraction as F
 
+from . import recall
 from .deposit import density
 from .inputs import require
 
@@ -48,6 +49,8 @@ def measure(ctx, p):
     require(device['calibration'] is not None, 'NO_CALIBRATION')
     cal = store.get('calibrations', device['calibration'])
     require(cal['start'] <= ctx.minute < cal['end'], 'CALIBRATION_EXPIRED', calibration=cal['id'])
+    require(recall.for_calibration(store, cal['id']) is None,
+            'CALIBRATION_RECALLED', calibration=cal['id'])
     z, u = F(cal['z']), F(cal['u'])
     points = {name: dict(point, x=clip(F(4, 5)*(point['r']-z)/(u-z)
                                       + (point['v']-40)/1000 + (point['T']-20)/1000))
@@ -156,10 +159,22 @@ def status(store, s, minute):
         state, reasons = 'WORK_CLOSED', ['WORK_ACTIVE']
     elif reasons:
         state = 'NEEDS_TEST'
-    elif not measurement['passed']:
-        state, reasons = 'BLOCKED', ['MEASUREMENT_FAILED', *measurement['reasons']]
     else:
-        state = 'OPEN'
+        recalled = recall.for_calibration(store, measurement['calibration'])
+        if recalled is not None:
+            # Rejudge the stored raw values over the recall range; only a
+            # section every compatible parameter pair passes stays open.
+            outcome = recall.verdict(recall.current_constraints(recalled), measurement)
+            if outcome == 'qualified':
+                state = 'OPEN'
+            elif outcome == 'unqualified':
+                state, reasons = 'BLOCKED', ['RECALL_FAILED']
+            else:
+                state, reasons = 'NEEDS_TEST', ['RECALL_UNCERTAIN']
+        elif not measurement['passed']:
+            state, reasons = 'BLOCKED', ['MEASUREMENT_FAILED', *measurement['reasons']]
+        else:
+            state = 'OPEN'
     return dict(state=state, reasons=reasons, evidence=evidence)
 
 

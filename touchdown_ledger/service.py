@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 from json import loads
 
-from . import assure, deposit, drain
+from . import assure, deposit, drain, recall
 from .inputs import (Rejected, canonical_seed, dump, fields, identity, integer, payload,
                      require)
 from .store import Records, guarded_case, transact
@@ -13,12 +13,14 @@ ACTIONS = {
     'drain': {'rain': drain.rain, 'minute': drain.minute, 'inspect': drain.inspect, 'clear': drain.clear},
     'assure': {'calibrate': assure.calibrate, 'measure': assure.measure, 'close': assure.close,
                'strip': assure.strip, 'finish': assure.finish, 'handover': assure.handover},
+    'recall': {'issue': recall.issue, 'answer': recall.answer},
 }
 HANDLERS = {f'{domain}.{name}': func for domain, actions in ACTIONS.items() for name, func in actions.items()}
 TABLES = {
     'deposit': ('aircraft', 'landings', 'deposits'),
     'drain': ('rain', 'grooves', 'minutes', 'water'),
     'assure': ('devices', 'calibrations', 'orders', 'strips', 'measurements', 'handovers'),
+    'recall': ('recalls',),
 }
 
 
@@ -175,8 +177,11 @@ def show(db, case, at=None, domain=None, request=None):
                              (case, request)).fetchone()
             require(row is not None, 'UNKNOWN_REQUEST', request=request)
             result['receipt'] = loads(row['result'])
+        store = Records(db, case)
+        if at is not None and store.all('recalls'):
+            # Historical handovers stay frozen; recall evidence is attached alongside.
+            result['recalls'] = recall.handover_analysis(store, result)
         if domain and at is None:
-            store = Records(db, case)
             result['ledger'] = {}
             for table in TABLES[domain]:
                 if table in ('devices', 'aircraft'):
@@ -184,4 +189,6 @@ def show(db, case, at=None, domain=None, request=None):
                     result['ledger'][table] = {row['id']: loads(row['data']) for row in rows}
                 else:
                     result['ledger'][table] = store.all(table)
+            if domain == 'recall':
+                result['recommendations'] = recall.recommend(store, result['minute'])
         return result

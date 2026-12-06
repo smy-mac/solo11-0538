@@ -87,6 +87,11 @@ CREATE TABLE handovers (
     case_id TEXT NOT NULL REFERENCES cases(id), id TEXT NOT NULL, data TEXT NOT NULL,
     PRIMARY KEY(case_id,id)
 );
+CREATE TABLE recalls (
+    case_id TEXT NOT NULL REFERENCES cases(id), id TEXT NOT NULL, calibration TEXT NOT NULL,
+    data TEXT NOT NULL, PRIMARY KEY(case_id,id),
+    FOREIGN KEY(case_id,calibration) REFERENCES calibrations(case_id,id)
+);
 CREATE TABLE snapshots (
     case_id TEXT NOT NULL REFERENCES cases(id), minute INTEGER NOT NULL, seq INTEGER NOT NULL,
     data TEXT NOT NULL, PRIMARY KEY(case_id,minute,seq)

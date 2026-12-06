@@ -114,6 +114,39 @@ SCHEMAS = {
 
 POINT = {'r': (number, 0, 1), 'v': (number, 30, 50), 'T': (number, 0, 40)}
 
+SENSES = ('>=', '>', '<=', '<')
+
+
+def boolean(value):
+    require(type(value) is bool)
+    return value
+
+
+def constraint(value):
+    """One linear inequality over the recall parameters a and b."""
+    fields(obj(value), 'a', 'b', 'sense', 'bound')
+    sense = identity(value['sense'])
+    require(sense in SENSES)
+    return dict(a=number(value['a'], None, None), b=number(value['b'], None, None),
+                sense=sense, bound=number(value['bound'], None, None))
+
+
+def constraints(value):
+    require(isinstance(value, list) and 1 <= len(value) <= 50)
+    return [constraint(row) for row in value]
+
+
+def judgment(value):
+    """The linear threshold question a named archive draft can answer."""
+    fields(obj(value), 'a', 'b', 'bound')
+    return dict(a=number(value['a'], None, None), b=number(value['b'], None, None),
+                bound=number(value['bound'], None, None))
+
+
+def drafts(value):
+    require(isinstance(value, dict) and len(value) <= 20)
+    return {identity(name): judgment(row) for name, row in value.items()}
+
 
 def parse_fields(raw, schema, bounds):
     result = {}
@@ -127,6 +160,15 @@ def parse_fields(raw, schema, bounds):
 
 
 def payload(action, raw, *, bounds=True):
+    if action == 'issue':
+        fields(raw, 'calibration', 'constraints', 'drafts')
+        return dict(calibration=identity(raw['calibration']),
+                    constraints=constraints(raw['constraints']),
+                    drafts=drafts(raw['drafts']))
+    if action == 'answer':
+        fields(raw, 'recall', 'draft', 'satisfied')
+        return dict(recall=identity(raw['recall']), draft=identity(raw['draft']),
+                    satisfied=boolean(raw['satisfied']))
     schema = SCHEMAS[action]
     names = list(schema) + (['points'] if action == 'measure' else [])
     fields(raw, *names)

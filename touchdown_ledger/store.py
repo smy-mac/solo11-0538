@@ -35,6 +35,14 @@ def initialize(db):
                 if statement.strip():
                     db.execute(statement)
             db.execute('PRAGMA user_version=1')
+        else:
+            # Ledgers booked before recalls existed keep their version; the
+            # table is added in place so un-recalled cases transact as usual.
+            db.execute('CREATE TABLE IF NOT EXISTS recalls ('
+                       'case_id TEXT NOT NULL REFERENCES cases(id), id TEXT NOT NULL, '
+                       'calibration TEXT NOT NULL, data TEXT NOT NULL, '
+                       'PRIMARY KEY(case_id,id), '
+                       'FOREIGN KEY(case_id,calibration) REFERENCES calibrations(case_id,id))')
     return dict(ok=True, schema_version=1)
 
 
