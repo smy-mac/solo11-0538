@@ -9,14 +9,15 @@ from .store import Records, guarded_case, transact
 
 
 ACTIONS = {
-    'deposit': {'landing': deposit.landing},
+    'deposit': {'landing': deposit.landing, 'review': deposit.review,
+                'confirm': deposit.confirm},
     'drain': {'rain': drain.rain, 'minute': drain.minute, 'inspect': drain.inspect, 'clear': drain.clear},
     'assure': {'calibrate': assure.calibrate, 'measure': assure.measure, 'close': assure.close,
                'strip': assure.strip, 'finish': assure.finish, 'handover': assure.handover},
 }
 HANDLERS = {f'{domain}.{name}': func for domain, actions in ACTIONS.items() for name, func in actions.items()}
 TABLES = {
-    'deposit': ('aircraft', 'landings', 'deposits'),
+    'deposit': ('aircraft', 'landings', 'deposits', 'reviews', 'adjustments'),
     'drain': ('rain', 'grooves', 'minutes', 'water'),
     'assure': ('devices', 'calibrations', 'orders', 'strips', 'measurements', 'handovers'),
 }

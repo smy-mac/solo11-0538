@@ -1,0 +1,248 @@
+{
+  "seed": {
+    "case": "duplicate-review",
+    "sections": [
+      {
+        "section": "S",
+        "start": 0,
+        "end": 10,
+        "width": 10,
+        "M": 0,
+        "W": 0,
+        "D": 0,
+        "s": 1,
+        "g": 1,
+        "b": 0
+      },
+      {
+        "section": "T",
+        "start": 10,
+        "end": 20,
+        "width": 10,
+        "M": 0,
+        "W": 0,
+        "D": 0,
+        "s": 1,
+        "g": 1,
+        "b": 0
+      }
+    ],
+    "devices": [
+      "meter"
+    ],
+    "aircraft": {
+      "acX": {
+        "q": 6000,
+        "p": {
+          "S": "2/3",
+          "T": "1/3"
+        }
+      },
+      "acY": {
+        "q": 8000,
+        "p": {
+          "S": "1/2",
+          "T": "1/2"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "landing-X",
+      "event": {
+        "request": "01-landing-x",
+        "fact": "01-landing-x",
+        "action": "deposit.landing",
+        "minute": 0,
+        "version": 0,
+        "payload": {
+          "aircraft": "acX",
+          "shift": "X",
+          "n": 1
+        }
+      }
+    },
+    {
+      "name": "landing-Y",
+      "event": {
+        "request": "02-landing-y",
+        "fact": "02-landing-y",
+        "action": "deposit.landing",
+        "minute": 0,
+        "version": 1,
+        "payload": {
+          "aircraft": "acY",
+          "shift": "Y",
+          "n": 1
+        }
+      }
+    },
+    {
+      "name": "close-s",
+      "event": {
+        "request": "03-close-s",
+        "fact": "03-close-s",
+        "action": "assure.close",
+        "minute": 0,
+        "version": 2,
+        "payload": {
+          "section": "S",
+          "work": "wS"
+        }
+      }
+    },
+    {
+      "name": "strip-s",
+      "event": {
+        "request": "04-strip-s",
+        "fact": "04-strip-s",
+        "action": "assure.strip",
+        "minute": 0,
+        "version": 3,
+        "payload": {
+          "work": "wS",
+          "a": 50,
+          "method": "gentle"
+        }
+      }
+    },
+    {
+      "name": "finish-s",
+      "event": {
+        "request": "05-finish-s",
+        "fact": "05-finish-s",
+        "action": "assure.finish",
+        "minute": 0,
+        "version": 4,
+        "payload": {
+          "work": "wS"
+        }
+      }
+    },
+    {
+      "name": "open-review",
+      "event": {
+        "request": "06-open-review",
+        "fact": "06-open-review",
+        "action": "deposit.review",
+        "minute": 0,
+        "version": 5,
+        "payload": {
+          "review": "rev-1",
+          "first": "X",
+          "second": "Y"
+        }
+      }
+    },
+    {
+      "name": "close-t",
+      "event": {
+        "request": "07-close-t",
+        "fact": "07-close-t",
+        "action": "assure.close",
+        "minute": 0,
+        "version": 6,
+        "payload": {
+          "section": "T",
+          "work": "wT"
+        }
+      }
+    },
+    {
+      "name": "strip-t",
+      "event": {
+        "request": "08-strip-t",
+        "fact": "08-strip-t",
+        "action": "assure.strip",
+        "minute": 0,
+        "version": 7,
+        "payload": {
+          "work": "wT",
+          "a": 50,
+          "method": "gentle"
+        }
+      }
+    },
+    {
+      "name": "finish-t",
+      "event": {
+        "request": "09-finish-t",
+        "fact": "09-finish-t",
+        "action": "assure.finish",
+        "minute": 0,
+        "version": 8,
+        "payload": {
+          "work": "wT"
+        }
+      }
+    },
+    {
+      "name": "calibrate",
+      "event": {
+        "request": "10-calibrate",
+        "fact": "10-calibrate",
+        "action": "assure.calibrate",
+        "minute": 0,
+        "version": 9,
+        "payload": {
+          "device": "meter",
+          "z": 0,
+          "u": 1
+        }
+      }
+    },
+    {
+      "name": "measure-t-all-interpretations",
+      "event": {
+        "request": "11-measure-t",
+        "fact": "11-measure-t",
+        "action": "assure.measure",
+        "minute": 0,
+        "version": 10,
+        "payload": {
+          "section": "T",
+          "device": "meter",
+          "points": {
+            "A": {
+              "r": "7/8",
+              "v": 40,
+              "T": 20
+            },
+            "B": {
+              "r": "7/8",
+              "v": 40,
+              "T": 20
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "confirm-y-duplicate",
+      "event": {
+        "request": "12-confirm-y",
+        "fact": "12-confirm-y",
+        "action": "deposit.confirm",
+        "minute": 0,
+        "version": 11,
+        "payload": {
+          "review": "rev-1",
+          "duplicate": "Y",
+          "evidence": "evidence-y"
+        }
+      }
+    },
+    {
+      "name": "handover",
+      "event": {
+        "request": "13-handover",
+        "fact": "13-handover",
+        "action": "assure.handover",
+        "minute": 0,
+        "version": 12,
+        "payload": {}
+      }
+    }
+  ]
+}

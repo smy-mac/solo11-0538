@@ -98,6 +98,8 @@ def canonical_seed(raw):
 # Field kinds keep numeric normalization independent of the treatment of textual IDs.
 SCHEMAS = {
     'landing': {'aircraft': identity, 'shift': identity, 'n': (integer, 1, 1000)},
+    'review': {'review': identity, 'first': identity, 'second': identity},
+    'confirm': {'review': identity, 'duplicate': identity, 'evidence': identity},
     'rain': {'rain': identity, 'start': (integer, 0, None), 'end': (integer, 0, None),
              'I': (number, 0, 300)},
     'minute': {},

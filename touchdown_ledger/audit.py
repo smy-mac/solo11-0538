@@ -8,7 +8,8 @@ from .store import connect, guarded_case, initialize, transact
 
 
 TABLE_KEYS = dict(cases=('id',), events=('id',), sections=('id',), deposits=('id', 'section'),
-                  water=('id', 'section'), snapshots=('minute', 'seq'))
+                  adjustments=('id', 'section'), water=('id', 'section'),
+                  snapshots=('minute', 'seq'))
 STRUCTURED = {'data', 'original', 'result', 'seed'}
 MISSING = object()
 

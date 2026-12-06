@@ -17,7 +17,7 @@ python3 -B -m touchdown_ledger --db "$work/ledger.db" audit --case joint-landing
 python3 -B -m unittest discover -s tests -v
 ```
 
-`demo --case NAME` 自动建库并逐步重新打开连接。可选 `deposit-ok`、`deposit-fail`、`drain-ok`、`drain-fail`、`assure-ok`、`assure-fail`、`joint-landing-rain`、`joint-work-retest`、`joint-drain-expiry`。演示输出包含每步结果与预期拒绝、期初、最新快照和只读自审计。用同库重跑会重放已有事实，已恢复的模拟失败步骤会显示原业务回执。
+`demo --case NAME` 自动建库并逐步重新打开连接。可选 `deposit-ok`、`deposit-fail`、`drain-ok`、`drain-fail`、`assure-ok`、`assure-fail`、`joint-landing-rain`、`joint-work-retest`、`joint-drain-expiry`、`duplicate-review`。演示输出包含每步结果与预期拒绝、期初、最新快照和只读自审计。用同库重跑会重放已有事实，已恢复的模拟失败步骤会显示原业务回执。
 
 ## 案与写请求
 
@@ -40,6 +40,8 @@ python3 -B -m touchdown_ledger --db "$work/ledger.db" deposit show --case deposi
 | 命令 | `payload` 字段 | 可观察结果 |
 | --- | --- | --- |
 | `deposit landing` | `aircraft,shift,n` | 航班批、分段增胶、密度、总量。`n` 为 1–1000 架 |
+| `deposit review` | `review,first,second` | 开具有名重报核对单，引用两个不同的已接受班次（整班次候选），一次只允许一张待结单 |
+| `deposit confirm` | `review,duplicate,evidence` | 补具有名证据认定一个候选班次重报，按其当前仍残留的多记胶追加冲账分录 |
 | `drain rain` | `rain,start,end,I` | 冻结不重叠的半开片段，持续 1–1440 分钟，`I` 为 0–300 mm/h |
 | `drain minute` | `{}` | 封账上一分钟，列出雨片段、沟槽版本、进排溢余 |
 | `drain inspect` | `section,b,source` | 实测堵塞与来源，改变时推进沟槽版本 |
@@ -63,13 +65,24 @@ python3 -B -m touchdown_ledger --db "$work/ledger.db" deposit show --case deposi
 - 每道实作以 `f=a/A` 移除当前胶量的 `f`，损伤增加 `k*f`，温和 `k=1`，强力 `k=3`。合成 100 m²、8000 g、`D=0` 的段以 50 m² 强力施工会达到 `3/2` 并拒绝。改用温和工艺，剩胶 4000 g，损伤 `1/2`，干面 `P=23/40`。
 - 活动工单优先裁定为 `WORK_CLOSED`。缺测或最新证据的路表、水、标定代次或有效期失配为 `NEEDS_TEST`。匹配但测量未合格为 `BLOCKED`。匹配且合格为 `OPEN`。`available` 仅含 `OPEN`，`closed` 含 `WORK_CLOSED` 与 `BLOCKED`，同时提供 `work_closed`、`blocked`、`needs_test`。
 
+## 重报核对单与多解释资格
+
+两张已入账班次可能有一张是重报、原始记录暂时无法分辨时，用 `deposit review` 办一张具名核对单，载荷引用两个**不同且已接受**的班次；候选以整个班次为单位，同一张单的各区段必须按同一个班次解释。引用案外班次、把同一班次填成两个候选、已存在待结单时再开、或拿已经确认冲销的班次再开单，分别以 `UNKNOWN_SHIFT`、`REVIEW_SAME_SHIFT`、`REVIEW_OPEN_EXISTS`、`DUPLICATE_SETTLED` 退回。待结期间正式胶账保留，普通着陆、水账和除胶照常办理。`deposit confirm` 只能在候选中认定一个班次并附具名证据，否则给 `REVIEW_CANDIDATE`；对不存在或已结的核对单确认给 `UNKNOWN_REVIEW` 或 `REVIEW_NOT_OPEN`。
+
+每个候选班次在各区段的在场多记胶量按实绩实时重算，不冻结在开单时刻：从该班次原始入账量 `posted_g` 出发，对该班入账**之后**真正接受的每道除胶，按当时该部分余量的实作面积比例 `f` 扣减（同分钟先施工、后入账时按 `(minute, seq)` 实绩顺序区分，先于入账的除胶不扣这部分）。查询快照的 `review.views` 同时给出两个解释当前的 `posted_g / removed_g / residual_g`。结单只向 `adjustments` 追加调整分录并把正式 `M` 下调当前残留量，旧班次、工单、除胶回执和历史快照均不重办、不改写；每条分录都能从原班次多记量对到此前已随实作扣掉的部分（`removed_g`）和这次实际冲掉的部分（`-adjustment_g`），即 `posted_g = removed_g - adjustment_g`。
+
+待结期间 A、B 两点复测照常接收，活动工单仍按原规则优先裁定为 `WORK_CLOSED`。受争议区段不采用正式胶账的单一判定：复测证据对每个仍相容的胶量解释各算一次模型值（正式余胶减去该候选在本段的残留多记量，水深与损伤为共同物理事实），只有**所有**相容解释同时满足模型下限 `P ≥ 1/2`、读数下限 `X ≥ 1/2` 和偏差限值 `|X-P| ≤ 1/20` 时，才能在结单前开放。
+
+演练台默认采用**当场签出覆盖全部相容解释的复测依据**这一日常取证办法，报送人无需选择模式：复测记录内联每个解释的模型值、偏差和判定，全部合格即开放。结单若只是从原已验证的解释中认定一个，且期间水证据、标定和实际路表作业均未改变，已成立的开放资格延续，查询可沿原测量（`measurements` 中的 `review`、`interpretations`、`review_passed`）与结单证据（`reviews` 的 `resolved_by`、`evidence`、`duplicate`）复核；任一基础换代（水代次推进、标定换代或到期、测量后又有真实除胶）都使旧复测失效，结单后须按新胶账重新复测。若任一解释在当前测量下超限，则两种取证办法都不得开放。
+
 ## 理由码与退出码
 
 | 类别 | 理由码 |
 | --- | --- |
 | 输入 | `INVALID_ARGUMENTS`, `INVALID_FILE`, `INVALID_INPUT`, `INVALID_JSON_NUMBER`, `DUPLICATE_JSON_KEY`, `INVALID_DISTRIBUTION`, `ACTION_MISMATCH`, `UNKNOWN_ACTION` |
 | 案与重试 | `SCHEMA_VERSION`, `UNKNOWN_CASE`, `UNKNOWN_DEMO`, `SEED_CONFLICT`, `REQUEST_CONFLICT`, `FACT_CONFLICT`, `VERSION_CONFLICT`, `MINUTE_CONFLICT`, `UNKNOWN_REQUEST`, `UNKNOWN_SNAPSHOT` |
-| 积胶与雨水 | `UNKNOWN_AIRCRAFT`, `SHIFT_CONFLICT`, `SHIFT_EXISTS`, `RAIN_INTERVAL`, `RAIN_ID_EXISTS`, `RAIN_OVERLAP`, `RAIN_GAP`, `UNKNOWN_SECTION`, `CLEAR_AMOUNT` |
+| 积胶与雨水 | `UNKNOWN_AIRCRAFT`, `UNKNOWN_SHIFT`, `SHIFT_CONFLICT`, `SHIFT_EXISTS`, `RAIN_INTERVAL`, `RAIN_ID_EXISTS`, `RAIN_OVERLAP`, `RAIN_GAP`, `UNKNOWN_SECTION`, `CLEAR_AMOUNT` |
+| 重报核对 | `REVIEW_SAME_SHIFT`, `REVIEW_OPEN_EXISTS`, `UNKNOWN_REVIEW`, `REVIEW_NOT_OPEN`, `REVIEW_CANDIDATE`, `DUPLICATE_SETTLED` |
 | 标定与施工 | `UNKNOWN_DEVICE`, `CALIBRATION_SPAN`, `NO_CALIBRATION`, `CALIBRATION_EXPIRED`, `MEASUREMENT_COVERAGE`, `WORK_ACTIVE`, `WORK_ID_EXISTS`, `UNKNOWN_WORK`, `WORK_NOT_ACTIVE`, `UNKNOWN_METHOD`, `COVERAGE_LIMIT`, `DAMAGE_LIMIT`, `NO_REMOVAL`, `NO_COMPLETED_STRIP` |
 | 快照与测量 | `NO_MEASUREMENT`, `SURFACE_CHANGED`, `WATER_CHANGED`, `CALIBRATION_REPLACED`, `CALIBRATION_EXPIRED`, `MEASUREMENT_FAILED`, `MODEL_LOW`, `READING_LOW`, `MODEL_DISAGREEMENT` |
 | 存储与核验 | `STORAGE_ERROR`, `AUDIT_DIFFERENCE`, `DEMO_MISMATCH` |
